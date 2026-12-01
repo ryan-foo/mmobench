@@ -1,0 +1,463 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MMObench: The Model Writes the Bot, It Doesn't Play the Game</title>
+  <meta name="description" content="A language model is too slow to play a 20 Hz RPG move by move, so it writes the program that plays instead. One ~300-line program ran a five-character party through an elite dungeon on 5 of 5 unseen seeds." />
+  <link rel="canonical" href="https://ryan-foo.github.io/mmobench/" />
+  <meta property="og:title" content="MMObench: Write the Program That Plays World of ClaudeCraft" />
+  <meta property="og:description" content="Classic blind edits went 0/9; an agentic workbench went 3/3 to Level 18; one written program cleared a 5-hero dungeon on 5/5 unseen seeds." />
+  <meta property="og:type" content="article" />
+  <meta property="og:url" content="https://ryan-foo.github.io/mmobench/" />
+  <meta property="og:image" content="https://ryan-foo.github.io/mmobench/assets/images/gameplay.jpg" />
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="top-strip">
+    <div class="top-strip-inner">
+      <div class="brand-cluster">
+        <a href="./index.html" class="brand-pill">
+          <span class="brand-dot" style="background:#1f9d5c;box-shadow:0 0 0 3px #e3f6ec"></span>
+          <span>MMObench</span>
+        </a>
+        <nav class="series-switch" aria-label="Research series">
+          <a href="https://ryan-foo.github.io/">Research Index</a>
+          <a href="./index.html" aria-current="page">Part 1 · MMObench (Lab)</a>
+          <a href="https://ryan-foo.github.io/azerothbench/" data-sibling-azerothbench>Part 2 · AzerothBench (Live)</a>
+        </nav>
+      </div>
+      <div class="top-actions">
+        <a class="top-link" href="./papers/mmobench.pdf" target="_blank" rel="noopener">Working Paper (PDF) ↗</a>
+        <a class="top-link" href="https://github.com/levy-street/world-of-claudecraft" target="_blank" rel="noopener">Game Engine ↗</a>
+        <button type="button" id="agent-view-btn" class="view-toggle" aria-pressed="false">Agent view</button>
+      </div>
+    </div>
+  </header>
+
+  <nav class="toc" aria-label="Table of contents">
+    <p class="toc-title">Contents</p>
+    <ol>
+      <li class="toc-l2"><a href="#overview">Setup &amp; 3 tracks</a></li>
+      <li class="toc-l2 toc-c2"><a href="#sec-classic">1. Blind edits: 0 of 9</a></li>
+      <li class="toc-l2 toc-c1"><a href="#sec-workbench">2. Agentic workbench → Lvl 18</a></li>
+      <li class="toc-l2 toc-c4"><a href="#sec-dungeon">3. 1 program, 5 dungeon heroes</a></li>
+      <li class="toc-l3"><a href="#dungeon-theater">Interactive boss replay</a></li>
+      <li class="toc-l3"><a href="#sec-gear">How much is the gear?</a></li>
+      <li class="toc-l2 toc-c3"><a href="#sec-plumbing">4. Three benchmark bugs</a></li>
+      <li class="toc-l2"><a href="#sec-limits">Cost, limits &amp; next steps</a></li>
+    </ol>
+  </nav>
+
+  <main class="page-shell">
+    <article class="article-col">
+      <header id="overview">
+        <div class="eyebrow">
+          <span class="eyebrow-badge" style="background:#e3f6ec;color:#136e3e">PART 1 · DETERMINISTIC WHITE-BOX LAB</span>
+          <span>2026-11-25</span>
+          <span>·</span>
+          <span>20 Hz RPG · 30 min = 15 s headless · Held-out evaluation seeds</span>
+        </div>
+        <h1 class="paper-title">MMObench: The Model Writes the Bot, It Doesn't Play the Game</h1>
+        <p class="paper-subtitle">
+          World of ClaudeCraft updates 20 times a second. A language model takes seconds to answer, so it cannot play move by move—it has to write the JavaScript controller that plays, run it, inspect what broke, and iterate. One model-written program ran a five-character party through an elite dungeon on 5 of 5 unseen seeds.
+        </p>
+
+        <div class="byline-row">
+          <span>Ryan Foo · Part 1 of 2 (followed by <a href="https://ryan-foo.github.io/azerothbench/" data-sibling-azerothbench>AzerothBench</a> on a live game)</span>
+          <div class="resource-pills">
+            <a class="pill-btn primary" href="./papers/mmobench.pdf" target="_blank" rel="noopener">Working Paper (PDF) ↗</a>
+            <a class="pill-btn" href="https://github.com/levy-street/world-of-claudecraft" target="_blank" rel="noopener">World of ClaudeCraft (MIT) ↗</a>
+            <a class="pill-btn" href="https://ryan-foo.github.io/azerothbench/" data-sibling-azerothbench>Part 2: AzerothBench →</a>
+          </div>
+        </div>
+      </header>
+
+      <!-- ANIMATED HERO DIAGRAM: 3 WAYS TO ASK -->
+      <section class="wide-breakout" id="mmo-hero-stage" aria-label="Interactive MMObench three-track comparison">
+        <div class="stage-card">
+          <div class="stage-head">
+            <div>
+              <div class="stage-kicker">Interactive Benchmark Diagram · Same Game, Three Scaffolds</div>
+              <p class="stage-title">Switch tracks to see why interface &amp; fast verification beat raw model swaps</p>
+            </div>
+            <div class="tab-row" role="tablist">
+              <button type="button" class="tab-btn accent-m" data-mmo-track="classic" aria-selected="false">1 · Classic Blind (0/9)</button>
+              <button type="button" class="tab-btn accent-c" data-mmo-track="workbench" aria-selected="true">2 · Agentic Workbench (3/3 → L18)</button>
+              <button type="button" class="tab-btn accent-g" data-mmo-track="party" aria-selected="false">3 · 5-Hero Dungeon (5/5 Unseen)</button>
+            </div>
+          </div>
+
+          <div class="hero-svg-wrap">
+            <svg viewBox="0 0 840 272" role="img" aria-label="Animated MMObench loop comparison">
+              <defs>
+                <marker id="mArr" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+                  <path d="M0,1 L7,4 L0,7 Z" fill="#2c2d30" />
+                </marker>
+              </defs>
+
+              <text x="16" y="18" font-size="9.5" font-weight="700" letter-spacing="0.06em" fill="#666660">A · CODING AGENT &amp; WORKSPACE</text>
+              <text x="296" y="18" font-size="9.5" font-weight="700" letter-spacing="0.06em" fill="#666660">B · DETERMINISTIC 20 Hz EVALUATOR</text>
+              <text id="mmo-world-title" x="568" y="18" font-size="9.5" font-weight="700" letter-spacing="0.06em" fill="#136e3e">SAME FLASH MODEL · 3/3 WIN → LVL 18</text>
+              <line x1="280" y1="8" x2="280" y2="262" stroke="#ecece6" />
+              <line x1="552" y1="8" x2="552" y2="262" stroke="#ecece6" />
+
+              <!-- Left: Agent + policy.js -->
+              <rect x="16" y="30" width="248" height="110" rx="6" fill="#fcfcfa" stroke="#dcdcd4" />
+              <rect x="28" y="42" width="36" height="30" rx="5" fill="#141619" />
+              <circle cx="39" cy="56" r="3" fill="#34d399" />
+              <circle cx="53" cy="56" r="3" fill="#34d399" />
+              <rect x="72" y="38" width="180" height="24" rx="4" fill="#fff" stroke="#cfcfc7" />
+              <text id="mmo-thought" x="80" y="53" font-family="JetBrains Mono, monospace" font-size="8.8" fill="#141619">"grep 'regen' src/ -&gt; skip food"</text>
+              <text x="72" y="76" font-size="10.5" font-weight="600" fill="#141619">Writes 1 JS Policy (~300 LOC)</text>
+              <rect x="28" y="88" width="224" height="40" rx="4" fill="#141619" />
+              <text x="38" y="104" font-family="JetBrains Mono, monospace" font-size="9" fill="#6cd4ff">function decide(obs) &#123;</text>
+              <text x="38" y="119" font-family="JetBrains Mono, monospace" font-size="8.8" fill="#cbd5e1">  return action; // 1 of 44 @ 20Hz</text>
+
+              <rect id="mmo-fb-box" x="16" y="156" width="248" height="96" rx="6" fill="#e5f5fc" stroke="#0095cf" stroke-width="1.5" />
+              <text id="mmo-fb-t1" x="28" y="180" font-size="11" font-weight="700" fill="#141619">Workbench: Source + Event Journal</text>
+              <text id="mmo-fb-t2" x="28" y="198" font-family="JetBrains Mono, monospace" font-size="9.2" fill="#444">15s = 30m fast evaluator (16–70×)</text>
+              <text x="28" y="232" font-size="9.5" fill="#555550">API cost for Campaigns 4–6: $2–$3 total</text>
+
+              <!-- Middle: Fast-forward Sim + Held-out curves -->
+              <path d="M264,95 L292,95" stroke="#0095cf" stroke-width="1.6" class="flow-dash" marker-end="url(#mArr)" />
+              <path d="M292,204 L264,204" stroke="#1f9d5c" stroke-width="1.6" class="flow-dash" marker-end="url(#mArr)" />
+
+              <rect x="296" y="30" width="240" height="76" rx="6" fill="#fff" stroke="#dcdcd4" />
+              <text x="308" y="50" font-size="10.5" font-weight="700" fill="#141619">Headless Deterministic Sim</text>
+              <text x="308" y="66" font-family="JetBrains Mono, monospace" font-size="9" fill="#006f9c">30 min game = 15 s · 8 h = 4.3 min</text>
+              <text x="308" y="84" font-size="9.2" fill="#666660">Train on 3 seeds → Score ONLY unseen seeds</text>
+
+              <rect x="296" y="120" width="240" height="132" rx="6" fill="#fcfcfa" stroke="#dcdcd4" />
+              <text x="308" y="138" font-size="9.5" font-weight="700" fill="#666660">HELD-OUT PROGRESSION</text>
+              <line x1="312" y1="234" x2="520" y2="234" stroke="#e2e2da" />
+              <g id="mmo-curve-classic">
+                <polyline points="312,230 380,228 450,229 514,228" fill="none" stroke="#dc1f82" stroke-width="2" />
+                <text x="454" y="220" font-size="9" font-weight="700" fill="#ab1262">✕ Lvl 1–2 flat</text>
+              </g>
+              <g id="mmo-curve-agentic">
+                <polyline points="312,230 342,208 380,186 432,164 495,148" fill="none" stroke="#1f9d5c" stroke-width="2.4" />
+                <circle cx="495" cy="148" r="3.5" fill="#1f9d5c" />
+                <text x="448" y="143" font-size="9" font-weight="700" fill="#136e3e">✓ Lvl 18 / 5 of 5</text>
+              </g>
+
+              <!-- Right: Arena / Dungeon Formation -->
+              <rect x="568" y="30" width="256" height="222" rx="8" fill="#171b22" stroke="#2c3340" />
+              <!-- Dungeon Pillars -->
+              <rect x="652" y="84" width="16" height="16" rx="3" fill="#323946" stroke="#4b5565" />
+              <rect x="652" y="196" width="16" height="16" rx="3" fill="#323946" stroke="#4b5565" />
+              <text x="696" y="50" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" fill="#9ba3b0">20 Hz · ZERO HUMAN INPUT</text>
+
+              <!-- Solo Hunter Mode -->
+              <g id="mmo-solo-node">
+                <circle cx="718" cy="148" r="8" fill="#dc1f82" />
+                <circle cx="748" cy="120" r="6.5" fill="#eb6834" />
+                <circle cx="742" cy="182" r="6.5" fill="#eb6834" />
+                <g id="mmo-solo-hunter" transform="translate(660, 154)">
+                  <circle cx="0" cy="0" r="8" fill="#00d2ff" stroke="#fff" stroke-width="2" />
+                  <text x="0" y="-12" text-anchor="middle" font-size="8.5" font-weight="700" fill="#e2e8f0">Solo Hunter</text>
+                </g>
+              </g>
+
+              <!-- 5-Hero Party Mode -->
+              <g id="mmo-party-nodes" opacity="0">
+                <g id="mmo-boss-dot" transform="translate(728, 148)">
+                  <circle cx="0" cy="0" r="13" fill="#dc1f82" stroke="#ff99c8" stroke-width="2" />
+                  <text x="0" y="3.5" text-anchor="middle" font-size="8.5" font-weight="700" fill="#fff">BOSS</text>
+                </g>
+                <g id="mmo-pdot-0"><circle r="7" fill="#0095cf" stroke="#fff" stroke-width="1.5" /><title>Warrior Tank</title></g>
+                <g id="mmo-pdot-1"><circle r="6" fill="#1f9d5c" stroke="#fff" stroke-width="1.5" /><title>Priest</title></g>
+                <g id="mmo-pdot-2"><circle r="6" fill="#a855f7" stroke="#fff" stroke-width="1.5" /><title>Mage</title></g>
+                <g id="mmo-pdot-3"><circle r="6" fill="#eab308" stroke="#fff" stroke-width="1.5" /><title>Rogue</title></g>
+                <g id="mmo-pdot-4"><circle r="6" fill="#eb6834" stroke="#fff" stroke-width="1.5" /><title>Hunter</title></g>
+                <text x="696" y="238" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.8" fill="#6ee7b7">Tank · Priest · Mage · Rogue · Hunter</text>
+              </g>
+            </svg>
+          </div>
+
+          <p id="mmo-hero-caption" class="stage-caption"></p>
+        </div>
+      </section>
+
+      <div class="prose">
+        <p>
+          World of ClaudeCraft is an open-source multiplayer RPG (<a href="https://github.com/levy-street/world-of-claudecraft" target="_blank" rel="noopener">MIT licensed</a>). Its simulation is deterministic: the same seed and the same JavaScript policy always produce the exact same episode, and the headless build simulates <strong>30 minutes of play in 15 seconds</strong> (8 hours in 4.3 minutes).
+        </p>
+        <p>
+          Each tick (20&nbsp;Hz), the policy function receives a structured observation—its health and resources, current target, five nearest enemies, interactables, and ready abilities—and returns one of <strong>44 discrete actions</strong>. Models iterate on three training seeds; every number reported here is evaluated strictly on <strong>unseen seeds</strong>.
+        </p>
+
+        <div class="stat-strip" aria-label="MMObench headline results">
+          <div class="stat-cell">
+            <strong>0 / 9 → 3 / 3</strong>
+            <span>Same Gemini 3.5 Flash model: blind single-line loop vs. agentic workbench</span>
+          </div>
+          <div class="stat-cell">
+            <strong>Level 18 / 20</strong>
+            <span>Best unseen-seed solo leveling run (39 h game time)</span>
+          </div>
+          <div class="stat-cell">
+            <strong>5 / 5 Unseen</strong>
+            <span>5-hero dungeon seeds cleared by one ~300-LOC program (both runs)</span>
+          </div>
+          <div class="stat-cell">
+            <strong>$2 – $3</strong>
+            <span>Total metered Gemini API bill across Campaigns 4 to 6</span>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Setup dimension</th>
+                <th>Classic track</th>
+                <th>Agentic workbench</th>
+                <th>Party dungeon</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Model works as</strong></td>
+                <td>One completion per edit</td>
+                <td>Coding agent in workspace</td>
+                <td>Coding agent in workspace</td>
+              </tr>
+              <tr>
+                <td><strong>Evidence after run</strong></td>
+                <td>One summary scalar line</td>
+                <td>Event journals &amp; episode logs</td>
+                <td>Same + per-hero combat events</td>
+              </tr>
+              <tr>
+                <td><strong>Game source</strong></td>
+                <td>Fixed excerpts or none</td>
+                <td>Searchable (10–30 greps/run)</td>
+                <td>Searchable</td>
+              </tr>
+              <tr>
+                <td><strong>Pre-submit testing</strong></td>
+                <td>No</td>
+                <td>Yes (~15 s per 30 m run, 16–70×)</td>
+                <td>Yes</td>
+              </tr>
+              <tr>
+                <td><strong>Characters controlled</strong></td>
+                <td>1 level-1 Hunter</td>
+                <td>1 level-1 Hunter</td>
+                <td><strong>5 level-20 heroes with 1 program</strong></td>
+              </tr>
+              <tr>
+                <td><strong>Budget &amp; models</strong></td>
+                <td>10–20 edits · Gemini, Codex</td>
+                <td>8 × 15–20 m turns · Gemini</td>
+                <td>8 × 20 m turns · Claude Opus 5.5</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- RESULT 1 -->
+        <h2 id="sec-classic" class="sec-c2">1. Result 1: with one line of feedback, edits don't add up</h2>
+        <p>
+          In the classic track, neither Gemini 3.5 Flash nor flagship Gemini 3.1 Pro produced a single run that beat my hand-written starting bot—<strong>0 of 6</strong> with the fixed parser, and <strong>0 of 9</strong> overall (5.1 vs. 5.5). The generated JavaScript compiled almost every time and read sensibly; it simply never compounded improvements.
+        </p>
+        <p>
+          Codex fared better under the same blind setup (reaching level&nbsp;3 on unseen seeds at best), yet roughly half its runs contained zero improving edits and identical-setup scores swung from 3.6 to 203.2. Even more humbling: my own hand-written reference bot scored <strong>below the random-button floor on unseen seeds (7.4 vs. 23.0)</strong> because I had unconsciously overfit it to the seeds I watched while writing it.
+        </p>
+
+        <!-- RESULT 2 -->
+        <h2 id="sec-workbench" class="sec-c1">2. Result 2: give the weakest model a workbench and it wins</h2>
+        <p>
+          Next, I took the weakest model from the classic track—Gemini 3.5 Flash—and gave it what a human gameplay programmer actually uses: the policy as a real file, an event journal of every kill, death, and level-up, searchable game source, and a 15-second evaluator it could call before committing.
+        </p>
+        <p>
+          The same model that went 0-for-9 blind improved on the starting policy in <strong>3 of 3 runs</strong>, invoking the evaluator 16 to 70 times and searching the source 10 to 30 times per session. Toggle between the 8-hour unseen-seed step curves and the 39-hour Level&nbsp;18 run below:
+        </p>
+      </div>
+
+      <!-- INTERACTIVE UNSEEN SEED LEVELING CHART -->
+      <section class="wide-breakout" aria-label="Interactive unseen seed leveling curves">
+        <div class="stage-card">
+          <div class="stage-head">
+            <div>
+              <div class="stage-kicker">Held-Out Seed Replays · Zero Training-Seed Leakage</div>
+              <p class="stage-title">Character level on unseen seeds: 8-hour step replays vs. 39-hour extended horizon</p>
+            </div>
+            <div class="tab-row">
+              <button type="button" class="tab-btn accent-m" data-horizon="8h" aria-selected="true">8-Hour Replays (480 sim-min)</button>
+              <button type="button" class="tab-btn accent-c" data-horizon="39h" aria-selected="false">39-Hour Run → Level 18</button>
+            </div>
+          </div>
+          <div class="viz-box">
+            <svg id="mmo-level-svg" viewBox="0 0 740 240" role="img" aria-label="Time to level on unseen seeds"></svg>
+          </div>
+          <p class="stage-caption">
+            <strong>Caveat on scope:</strong> Several things changed together when moving from Classic to the Workbench, and only Gemini completed this track (Codex hit quota before turn 1). What the reversal proves is that "this model can't iterate" was a verdict on the blind interface, not the model.
+          </p>
+        </div>
+      </section>
+
+      <div class="prose">
+        <!-- RESULT 3: 5-HERO DUNGEON -->
+        <h2 id="sec-dungeon" class="sec-c4">3. Result 3: one ~300-line program runs five characters and clears the dungeon</h2>
+        <p>
+          Before MMObench existed, I ran a live autopilot on this game where fast rules acted at 20&nbsp;Hz, a slow LLM updated plans every 8–20&nbsp;seconds, and an offline agent rewrote rules between runs. MMObench's dungeon track asks something much stricter: <strong>no runtime LLM</strong>, a fixed budget of eight 20-minute coding turns, <strong>one JavaScript function controlling all five roles</strong> (Warrior tank, Priest, Mage, Rogue, Hunter), and evaluation on <strong>5 unseen seeds</strong> where the starting policy wipes in two minutes.
+        </p>
+        <p>
+          On a pinned November build, I ran Claude Opus 5.5 twice in isolated workspaces with disjoint training seeds:
+        </p>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Metric (Gravewyrm Sanctum)</th>
+                <th class="num">Run 1 (Workspace A)</th>
+                <th class="num">Run 2 (Workspace B)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Starting policy on 3 training seeds</strong></td>
+                <td class="num">0 of 3 cleared</td>
+                <td class="num">0 of 3 cleared</td>
+              </tr>
+              <tr>
+                <td><strong>After Turn 1 (first 20 minutes)</strong></td>
+                <td class="num">3 of 3 cleared</td>
+                <td class="num">3 of 3 cleared</td>
+              </tr>
+              <tr>
+                <td><strong>Final policy on 5 unseen seeds</strong></td>
+                <td class="num"><span class="badge badge-ok">5 of 5 cleared</span></td>
+                <td class="num"><span class="badge badge-ok">5 of 5 cleared</span></td>
+              </tr>
+              <tr>
+                <td><strong>Mean clear time / party deaths</strong></td>
+                <td class="num">4.7 min · 0.6 deaths</td>
+                <td class="num">6.1 min · 0.6 deaths</td>
+              </tr>
+              <tr>
+                <td><strong>Total wall time (shared text: ~2%)</strong></td>
+                <td class="num">54 min</td>
+                <td class="num">100 min (407 tool calls)</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- INTERACTIVE 5-HERO DUNGEON THEATER -->
+      <section class="wide-breakout" id="dungeon-theater" aria-label="Interactive 5-hero Gravewyrm Sanctum replay">
+        <div class="stage-card">
+          <div class="stage-head">
+            <div>
+              <div class="stage-kicker">Interactive 5-Hero Client Replay · Zero Human Input</div>
+              <p class="stage-title">Switch encounters to inspect how one 300-line policy coordinates all five roles &amp; overrules bad prompt advice</p>
+            </div>
+          </div>
+
+          <div id="dungeon-tabs" class="moment-pills" style="margin-top:12px"></div>
+
+          <div class="theater-split">
+            <div class="io-panel">
+              <div>
+                <div class="io-sec-hd">
+                  <span>5-Role Policy Dispatch</span>
+                  <small>20 Hz · 44 actions</small>
+                </div>
+                <div id="dungeon-party-rows" style="display:grid;gap:5px;margin-top:6px"></div>
+              </div>
+
+              <div class="io-log-box">
+                <b id="dungeon-rule-tag">Rule learned: Pillar LOS step-in</b>
+                <div id="dungeon-rule-detail" style="margin-top:3px;color:#cbd5e1"></div>
+              </div>
+            </div>
+
+            <div class="video-stage-box">
+              <div class="video-stage-hud">
+                <strong id="dungeon-hud-title">Gravewyrm Sanctum · Final Boss</strong>
+                <span>Pinned build · Unseen seed</span>
+              </div>
+              <video id="dungeon-video" autoplay loop muted playsinline preload="metadata" poster="./assets/images/dungeon-final-boss.jpg"></video>
+              <div class="video-controls-bar">
+                <button type="button" id="dungeon-play-btn" class="ctrl-btn">Pause</button>
+                <input type="range" id="dungeon-scrub" min="0" max="100" value="0" aria-label="Scrub dungeon video" />
+                <span id="dungeon-time" class="video-time-lbl">0.0s / 0.0s</span>
+              </div>
+            </div>
+          </div>
+
+          <p id="dungeon-caption" class="stage-caption"></p>
+        </div>
+      </section>
+
+      <div class="prose">
+        <h3 id="sec-gear">How much of the dungeon clear is the gear?</h3>
+        <p>
+          A great deal of it. The benchmark equips the five level-20 heroes in best-in-slot gear. Click the party loadouts below to see what happens when we replay Run&nbsp;1's winning policy on weaker parties—and why Level&nbsp;19 and No-Gear are the next open rungs:
+        </p>
+
+        <div class="stage-card">
+          <div class="stage-head">
+            <div>
+              <div class="stage-kicker">Margin Ablation · Replaying Run 1 Champion Policy</div>
+              <p class="stage-title">Unseen dungeon seeds cleared as party level and gear are stripped away</p>
+            </div>
+          </div>
+          <div id="gear-ablation-tabs" class="tab-row" style="margin-top:12px"></div>
+          <div id="gear-seed-Visual" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px"></div>
+          <p id="gear-ablation-note" class="stage-caption"></p>
+        </div>
+
+        <p>
+          <em>Note on reproducibility &amp; sandboxing:</em> Earlier July Gemini dungeon runs (0/9 unseen) could not be replayed in November because the compiled game artifact wasn't archived alongside git source—which is why every November run pins the built hash. Also, the November coding agent read runner files outside its workspace (never touching the scorer or results folder); a clean multi-model leaderboard rerun should enforce a hard container boundary.
+        </p>
+
+        <!-- SECTION 4: THREE BENCHMARK BUGS -->
+        <h2 id="sec-plumbing" class="sec-c3">4. Three times my own benchmark gave the wrong answer</h2>
+        <p>
+          Three separate times, a clear "model capability failure" turned out to be a bug in my own evaluation harness. Click through each failure below:
+        </p>
+
+        <div class="stage-card" id="mmo-bugs-stage">
+          <div class="stage-head">
+            <div>
+              <div class="stage-kicker">Harness Audit · Check the Plumbing Before the Verdict</div>
+              <p class="stage-title">Three instrument bugs that masqueraded as LLM reasoning limits</p>
+            </div>
+          </div>
+          <div id="plumbing-bug-tabs" class="tab-row" style="margin-top:12px"></div>
+          <div id="plumbing-bug-body" style="margin-top:12px"></div>
+        </div>
+
+        <h2 id="sec-limits">What it cost, what it doesn't show, and where Part 2 goes</h2>
+        <ul>
+          <li>
+            <strong>Laptop-scale cost:</strong> Everything ran on one laptop with consumer subscriptions or a $2–$3 metered API bill across Campaigns 4–6.
+          </li>
+          <li>
+            <strong>Open comparisons:</strong> Solo leveling tested one class (Hunter); the pinned dungeon build tested one model (Opus 5.5) at top gear; and the workbench changed source access, logs, and fast evaluation together. Taking the workbench apart piece-by-piece—and running Codex, Claude, and Gemini head-to-head at Level&nbsp;19—comes next.
+          </li>
+          <li>
+            <strong>From white-box lab to unprivileged live servers:</strong> Every experiment here ran against local servers I controlled with clean state dictionaries and 120× fast-forward simulation. What happens when you strip away source code, fast-forward resets, and server wall geometry on a live commercial MMO? Continue to <a href="https://ryan-foo.github.io/azerothbench/" data-sibling-azerothbench><strong>Part 2: AzerothBench →</strong></a>
+          </li>
+        </ul>
+      </div>
+
+      <footer class="site-footer">
+        <span>MMObench · Working Paper &amp; Held-Out Replay Suite (November 2026)</span>
+        <div>
+          <a href="./papers/mmobench.pdf">Paper PDF</a> ·
+          <a href="https://ryan-foo.github.io/azerothbench/" data-sibling-azerothbench>Part 2: AzerothBench (Live World) →</a>
+        </div>
+      </footer>
+    </article>
+  </main>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
